@@ -3128,42 +3128,56 @@ async def proteger_portal_educacao(request: Request, call_next):
 def startup_event() -> None:
     inicializar_banco()
     garantir_colunas_pacientes_api()
-    corrigir_venda_marcia_lucia()
+    corrigir_vendas_zeradas_com_plano_pagamento()
 
 
-def corrigir_venda_marcia_lucia() -> None:
-    """Repara o contrato salvo com total zero apesar do plano integral de pagamento."""
-    contrato_id = 6753358793212166
-    conn = conectar()
+def corrigir_vendas_zeradas_com_plano_pagamento(conn_existente: sqlite3.Connection | None = None) -> int:
+    """Recompõe vendas incluídas cujo total divergiu do plano financeiro salvo."""
+    conn = conn_existente or conectar()
+    corrigidos = 0
     try:
-        row = conn.execute(
-            "SELECT valor_total, plano_pagamento_json FROM contratos WHERE id=? LIMIT 1",
-            (contrato_id,),
-        ).fetchone()
-        if row is None:
-            return
-        try:
-            plano = json.loads(str(row["plano_pagamento_json"] or "[]"))
-        except Exception:
-            plano = []
-        total_plano = round(
-            sum(float(item.get("valor") or 0) for item in plano if isinstance(item, dict)),
-            2,
-        )
-        if total_plano <= 0:
-            return
-        conn.execute(
+        rows = conn.execute(
             """
-            UPDATE contratos
-            SET valor_total=?, incluir_total_vendido=1, contar_quantidade_venda=1,
-                valor_venda_considerado=?, tipo_movimento_venda='NOVA'
-            WHERE id=? AND (COALESCE(valor_total, 0)<=0 OR COALESCE(valor_venda_considerado, 0)<=0)
-            """,
-            (total_plano, total_plano, contrato_id),
-        )
-        conn.commit()
+            SELECT id, valor_total, valor_venda_considerado, plano_pagamento_json
+            FROM contratos
+            WHERE lower(trim(COALESCE(status, ''))) IN ('aprovado', 'aprovada', 'convertido')
+              AND COALESCE(incluir_total_vendido, 1)=1
+              AND (COALESCE(valor_total, 0)<=0 OR COALESCE(valor_venda_considerado, 0)<=0)
+              AND trim(COALESCE(plano_pagamento_json, '')) NOT IN ('', '[]')
+            """
+        ).fetchall()
+        for row in rows:
+            try:
+                plano = json.loads(str(row["plano_pagamento_json"] or "[]"))
+            except Exception:
+                continue
+            total_plano = round(
+                sum(float(item.get("valor") or 0) for item in plano if isinstance(item, dict)),
+                2,
+            )
+            if total_plano <= 0:
+                continue
+            valor_total = float(row["valor_total"] or 0)
+            valor_considerado = row["valor_venda_considerado"]
+            conn.execute(
+                """
+                UPDATE contratos
+                SET valor_total=?, valor_venda_considerado=?
+                WHERE id=?
+                """,
+                (
+                    total_plano if valor_total <= 0 else valor_total,
+                    total_plano if valor_considerado is None or float(valor_considerado or 0) <= 0 else float(valor_considerado),
+                    int(row["id"]),
+                ),
+            )
+            corrigidos += 1
+        if corrigidos:
+            conn.commit()
+        return corrigidos
     finally:
-        conn.close()
+        if conn_existente is None:
+            conn.close()
 
 
 def usuario_request(request: Request) -> str:
@@ -7031,6 +7045,9 @@ def carregar_saldos_conta_financeiro(conn: sqlite3.Connection) -> list[sqlite3.R
 
 
 def dados_dashboard(conn: sqlite3.Connection) -> DashboardPainelResposta:
+    # Garante que contratos aprovados e incluídos nunca apareçam zerados quando
+    # o próprio plano de pagamento contém o valor integral da venda.
+    corrigir_vendas_zeradas_com_plano_pagamento(conn)
     hoje = date.today()
     hoje_iso = hoje.isoformat()
     ano_atual = hoje.year
