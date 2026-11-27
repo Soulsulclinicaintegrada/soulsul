@@ -13553,10 +13553,10 @@ def gerar_documento_distrato(
     adicionar_paragrafo_legal(doc, f"Cláusula 1ª: As partes declaram que, em {data_contrato}, celebraram o Contrato de Prestação de Serviços Odontológicos nº {int(contrato['id'])}, no valor total de {formatar_moeda_br(valor_contrato)} ({moeda_por_extenso(valor_contrato)}). Até esta data, o DISTRATANTE pagou {formatar_moeda_br(payload.valor_pago)} ({moeda_por_extenso(payload.valor_pago)}).")
     adicionar_paragrafo_legal(doc, f"Cláusula 2ª: Os procedimentos integral ou parcialmente executados somam {formatar_moeda_br(valor_executado)} ({moeda_por_extenso(valor_executado)}), conforme demonstrativo abaixo.")
 
-    tabela = doc.add_table(rows=1, cols=6)
+    tabela = doc.add_table(rows=1, cols=5)
     tabela.style = "Table Grid"
     cab = tabela.rows[0].cells
-    for indice, texto in enumerate(["Procedimento", "Região", "Valor no contrato", "Base proporcional", "Execução", "Valor executado"]):
+    for indice, texto in enumerate(["Procedimento", "Região", "Valor contratado", "Execução", "Valor executado"]):
         cab[indice].text = texto
         for run in cab[indice].paragraphs[0].runs:
             run.bold = True
@@ -13566,10 +13566,9 @@ def gerar_documento_distrato(
         cells = tabela.add_row().cells
         cells[0].text = item["procedimento"]
         cells[1].text = item["regiao"] or "-"
-        cells[2].text = formatar_moeda_br(item.get("valor_original", item["valor"]))
-        cells[3].text = formatar_moeda_br(item["valor"])
-        cells[4].text = f"{item['percentual']:.0f}%"
-        cells[5].text = formatar_moeda_br(item["valor_executado"])
+        cells[2].text = formatar_moeda_br(item["valor"])
+        cells[3].text = f"{item['percentual']:.0f}%"
+        cells[4].text = formatar_moeda_br(item["valor_executado"])
         for cell in cells:
             for run in cell.paragraphs[0].runs:
                 run.font.name = "Arial"

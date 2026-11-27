@@ -10681,6 +10681,7 @@ body, body * {
 .distrato-help { margin: -4px 0 14px; color: #786f65; font-size: .9rem; }
 .distrato-question { display: grid; gap: 7px; max-width: 440px; }
 .distrato-procedure-list { display: grid; gap: 10px; }
+.distrato-bulk-actions { display: flex; flex-wrap: wrap; gap: 9px; margin: 0 0 14px; }
 .distrato-procedure-row { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(190px, .65fr) minmax(120px, .3fr); gap: 12px; align-items: end; border: 1px solid #eee3d5; border-radius: 14px; padding: 13px; background: #fff; }
 .distrato-procedure-row > div { display: grid; gap: 4px; }
 .distrato-procedure-row > div span { color: #786f65; font-size: .86rem; }

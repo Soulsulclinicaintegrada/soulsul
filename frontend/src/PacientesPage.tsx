@@ -5795,11 +5795,15 @@ export function PacientesPage({ busca, onLimparBusca, onNavegacaoConsumida, nave
 
               <section className="distrato-section">
                 <h3>2. Procedimentos contratados</h3>
-                <p className="distrato-help">Informe o que foi feito integralmente, parcialmente ou não foi feito. O valor do contrato é exibido junto da base proporcional realmente usada no cálculo, para que o total feche exatamente com o valor contratado.</p>
+                <p className="distrato-help">Os valores abaixo são partes do valor final negociado no contrato. Quando todos forem marcados como feitos integralmente, o valor executado será exatamente {formatarMoeda(distratoDraft.valorContrato)}.</p>
+                <div className="distrato-bulk-actions">
+                  <button type="button" className="ghost-action" onClick={() => setDistratoDraft({ ...distratoDraft, itens: distratoDraft.itens.map((item) => ({ ...item, situacao: "INTEGRAL", percentual: "" })) })}>Tratamento integral</button>
+                  <button type="button" className="ghost-action" onClick={() => setDistratoDraft({ ...distratoDraft, itens: distratoDraft.itens.map((item) => ({ ...item, situacao: "NAO_FEITO", percentual: "" })) })}>Nenhum procedimento feito</button>
+                </div>
                 <div className="distrato-procedure-list">
                   {distratoDraft.itens.map((item) => (
                     <article key={item.id} className="distrato-procedure-row">
-                      <div><strong>{item.procedimento}</strong><span>{item.regiao || "Sem região"} · No contrato: {formatarMoeda(item.valorOriginal)} · Base do distrato: {formatarMoeda(item.valor)}</span></div>
+                      <div><strong>{item.procedimento}</strong><span>{item.regiao || "Sem região"} · Valor contratado: {formatarMoeda(item.valor)}</span></div>
                       <select value={item.situacao} onChange={(e) => atualizarItemDistrato(item.id, "situacao", e.target.value)}><option value="">Selecione</option><option value="INTEGRAL">Feito integralmente</option><option value="PARCIAL">Feito parcialmente</option><option value="NAO_FEITO">Não foi feito</option></select>
                       {item.situacao === "PARCIAL" ? <label><span>% executada</span><input type="number" min="1" max="99" value={item.percentual} onChange={(e) => atualizarItemDistrato(item.id, "percentual", e.target.value)} /></label> : null}
                     </article>
