@@ -2654,6 +2654,7 @@ class DistratoProcedimentoResposta(BaseModel):
     procedimento: str
     regiao: str = ""
     valor: float = 0
+    valorOriginal: float = 0
 
 
 class DistratoPreparacaoResposta(BaseModel):
@@ -13552,10 +13553,10 @@ def gerar_documento_distrato(
     adicionar_paragrafo_legal(doc, f"Cláusula 1ª: As partes declaram que, em {data_contrato}, celebraram o Contrato de Prestação de Serviços Odontológicos nº {int(contrato['id'])}, no valor total de {formatar_moeda_br(valor_contrato)} ({moeda_por_extenso(valor_contrato)}). Até esta data, o DISTRATANTE pagou {formatar_moeda_br(payload.valor_pago)} ({moeda_por_extenso(payload.valor_pago)}).")
     adicionar_paragrafo_legal(doc, f"Cláusula 2ª: Os procedimentos integral ou parcialmente executados somam {formatar_moeda_br(valor_executado)} ({moeda_por_extenso(valor_executado)}), conforme demonstrativo abaixo.")
 
-    tabela = doc.add_table(rows=1, cols=5)
+    tabela = doc.add_table(rows=1, cols=6)
     tabela.style = "Table Grid"
     cab = tabela.rows[0].cells
-    for indice, texto in enumerate(["Procedimento", "Região", "Valor", "Execução", "Valor executado"]):
+    for indice, texto in enumerate(["Procedimento", "Região", "Valor no contrato", "Base proporcional", "Execução", "Valor executado"]):
         cab[indice].text = texto
         for run in cab[indice].paragraphs[0].runs:
             run.bold = True
@@ -13565,9 +13566,10 @@ def gerar_documento_distrato(
         cells = tabela.add_row().cells
         cells[0].text = item["procedimento"]
         cells[1].text = item["regiao"] or "-"
-        cells[2].text = formatar_moeda_br(item["valor"])
-        cells[3].text = f"{item['percentual']:.0f}%"
-        cells[4].text = formatar_moeda_br(item["valor_executado"])
+        cells[2].text = formatar_moeda_br(item.get("valor_original", item["valor"]))
+        cells[3].text = formatar_moeda_br(item["valor"])
+        cells[4].text = f"{item['percentual']:.0f}%"
+        cells[5].text = formatar_moeda_br(item["valor_executado"])
         for cell in cells:
             for run in cell.paragraphs[0].runs:
                 run.font.name = "Arial"
@@ -13617,6 +13619,65 @@ def gerar_documento_distrato(
     return caminho
 
 
+def ratear_valores_procedimentos_distrato(
+    procedimentos: list[sqlite3.Row],
+    valor_contrato: float,
+) -> dict[int, float]:
+    """Distribui o valor contratado entre os itens e fecha eventuais centavos no último."""
+    if not procedimentos:
+        return {}
+    total_original = sum(float(row["valor"] or 0) for row in procedimentos)
+    if total_original <= 0:
+        return {int(row["id"]): 0.0 for row in procedimentos}
+    alvo = round(max(0.0, float(valor_contrato or 0)), 2)
+    fator = alvo / total_original
+    rateio: dict[int, float] = {}
+    acumulado = 0.0
+    for indice, row in enumerate(procedimentos):
+        if indice == len(procedimentos) - 1:
+            valor = round(alvo - acumulado, 2)
+        else:
+            valor = round(float(row["valor"] or 0) * fator, 2)
+            acumulado = round(acumulado + valor, 2)
+        rateio[int(row["id"])] = max(0.0, valor)
+    return rateio
+
+
+def valor_pago_distrato(conn: sqlite3.Connection, paciente_id: int, contrato_id: int) -> float:
+    vinculado = conn.execute(
+        """
+        SELECT COUNT(*) AS quantidade,
+               COALESCE(SUM(CASE WHEN lower(trim(COALESCE(status, '')))='pago' THEN valor ELSE 0 END), 0) AS total
+        FROM recebiveis WHERE contrato_id=?
+        """,
+        (contrato_id,),
+    ).fetchone()
+    if vinculado is not None and int(vinculado["quantidade"] or 0) > 0:
+        return round(float(vinculado["total"] or 0), 2)
+
+    # Contratos importados antigos podem ter parcelas sem contrato_id. Só usa
+    # essas parcelas quando há um único contrato aprovado para o paciente.
+    contratos_ativos = conn.execute(
+        """
+        SELECT COUNT(*) AS quantidade FROM contratos
+        WHERE paciente_id=?
+          AND lower(trim(COALESCE(status, ''))) IN ('aprovado', 'aprovada', 'convertido', 'distratado')
+        """,
+        (paciente_id,),
+    ).fetchone()
+    if contratos_ativos is None or int(contratos_ativos["quantidade"] or 0) != 1:
+        return 0.0
+    legado = conn.execute(
+        """
+        SELECT COALESCE(SUM(valor), 0) AS total FROM recebiveis
+        WHERE paciente_id=? AND contrato_id IS NULL
+          AND lower(trim(COALESCE(status, '')))='pago'
+        """,
+        (paciente_id,),
+    ).fetchone()
+    return round(float(legado["total"] or 0), 2) if legado is not None else 0.0
+
+
 @app.get("/api/pacientes/{paciente_id}/orcamentos/{contrato_id}/distrato", response_model=DistratoPreparacaoResposta)
 def preparar_distrato_paciente(paciente_id: int, contrato_id: int):
     conn = conectar()
@@ -13633,12 +13694,8 @@ def preparar_distrato_paciente(paciente_id: int, contrato_id: int):
                ORDER BY grupo_item, id""",
             (contrato_id,),
         ).fetchall()
-        total_procedimentos = sum(float(row["valor"] or 0) for row in procedimentos)
-        fator_rateio = float(contrato["valor_total"] or 0) / total_procedimentos if total_procedimentos > 0 else 1.0
-        valor_pago = conn.execute(
-            "SELECT COALESCE(SUM(valor), 0) AS total FROM recebiveis WHERE contrato_id=? AND lower(trim(COALESCE(status, '')))='pago'",
-            (contrato_id,),
-        ).fetchone()["total"]
+        rateio = ratear_valores_procedimentos_distrato(procedimentos, float(contrato["valor_total"] or 0))
+        valor_pago = valor_pago_distrato(conn, paciente_id, contrato_id)
         nascimento_data = parse_data_contrato(str(paciente["data_nascimento"] or ""))
         contrato_data = parse_data_contrato(str(contrato["data_criacao"] or ""))
         ultimo_distrato = conn.execute(
@@ -13656,6 +13713,7 @@ def preparar_distrato_paciente(paciente_id: int, contrato_id: int):
                 itens_anteriores = json.loads(str(ultimo_distrato["itens_json"] or "[]"))
             except (TypeError, ValueError, json.JSONDecodeError):
                 itens_anteriores = []
+        procedimentos_por_id = {int(row["id"]): row for row in procedimentos}
         procedimentos_resposta = (
             [
                 DistratoProcedimentoResposta(
@@ -13663,12 +13721,25 @@ def preparar_distrato_paciente(paciente_id: int, contrato_id: int):
                     procedimento=str(item.get("procedimento") or ""),
                     regiao=str(item.get("regiao") or ""),
                     valor=float(item.get("valor") or 0),
+                    valorOriginal=float(
+                        item.get("valor_original")
+                        or (procedimentos_por_id.get(int(item.get("id") or 0))["valor"] if procedimentos_por_id.get(int(item.get("id") or 0)) is not None else item.get("valor") or 0)
+                    ),
                 )
                 for item in itens_anteriores
                 if int(item.get("id") or 0) > 0
             ]
             if itens_anteriores
-            else [DistratoProcedimentoResposta(id=int(row["id"]), procedimento=str(row["procedimento"] or ""), regiao=str(row["regiao"] or ""), valor=round(float(row["valor"] or 0) * fator_rateio, 2)) for row in procedimentos]
+            else [
+                DistratoProcedimentoResposta(
+                    id=int(row["id"]),
+                    procedimento=str(row["procedimento"] or ""),
+                    regiao=str(row["regiao"] or ""),
+                    valor=rateio.get(int(row["id"]), 0.0),
+                    valorOriginal=round(float(row["valor"] or 0), 2),
+                )
+                for row in procedimentos
+            ]
         )
         return DistratoPreparacaoResposta(
             distratoId=int(ultimo_distrato["id"]) if ultimo_distrato is not None else None,
@@ -13718,8 +13789,7 @@ def criar_distrato_paciente(paciente_id: int, contrato_id: int, payload: Distrat
                WHERE contrato_id=? AND upper(trim(COALESCE(status, ''))) <> 'EXCLUIDO' ORDER BY grupo_item, id""",
             (contrato_id,),
         ).fetchall()
-        total_procedimentos = sum(float(row["valor"] or 0) for row in procedimentos)
-        fator_rateio = float(contrato["valor_total"] or 0) / total_procedimentos if total_procedimentos > 0 else 1.0
+        rateio = ratear_valores_procedimentos_distrato(procedimentos, float(contrato["valor_total"] or 0))
         mapa = {int(item.procedimento_contrato_id): item for item in payload.itens}
         if not procedimentos or any(int(row["id"]) not in mapa for row in procedimentos):
             raise HTTPException(status_code=400, detail="Classifique todos os procedimentos do contrato.")
@@ -13733,10 +13803,11 @@ def criar_distrato_paciente(paciente_id: int, contrato_id: int, payload: Distrat
             percentual = 100.0 if situacao == "INTEGRAL" else 0.0 if situacao == "NAO_FEITO" else float(escolha.percentual_executado or 0)
             if situacao == "PARCIAL" and not 0 < percentual < 100:
                 raise HTTPException(status_code=400, detail="Informe uma porcentagem entre 1% e 99% para os procedimentos parciais.")
-            valor = round(float(row["valor"] or 0) * fator_rateio, 2)
+            valor_original = round(float(row["valor"] or 0), 2)
+            valor = rateio.get(int(row["id"]), 0.0)
             executado = round(valor * percentual / 100.0, 2)
             valor_executado += executado
-            itens_calculados.append({"id": int(row["id"]), "procedimento": str(row["procedimento"] or ""), "regiao": str(row["regiao"] or ""), "valor": valor, "situacao": situacao, "percentual": percentual, "valor_executado": executado})
+            itens_calculados.append({"id": int(row["id"]), "procedimento": str(row["procedimento"] or ""), "regiao": str(row["regiao"] or ""), "valor_original": valor_original, "valor": valor, "situacao": situacao, "percentual": percentual, "valor_executado": executado})
         valor_contrato = float(contrato["valor_total"] or 0)
         valor_executado = round(valor_executado, 2)
         valor_nao_executado = round(max(0.0, valor_contrato - valor_executado), 2)

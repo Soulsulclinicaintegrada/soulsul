@@ -755,6 +755,7 @@ export type DistratoProcedimentoApi = {
   procedimento: string;
   regiao: string;
   valor: number;
+  valorOriginal: number;
 };
 
 export type DistratoPreparacaoApi = {
