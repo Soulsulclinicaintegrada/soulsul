@@ -10682,6 +10682,9 @@ body, body * {
 .distrato-question { display: grid; gap: 7px; max-width: 440px; }
 .distrato-procedure-list { display: grid; gap: 10px; }
 .distrato-bulk-actions { display: flex; flex-wrap: wrap; gap: 9px; margin: 0 0 14px; }
+.distrato-contract-total { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 0 12px; padding:13px 15px; border:1px solid #d8e2d8; border-radius:13px; background:#f2f6f2; }
+.distrato-contract-total span { color:#6c756d; font-size:.8rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
+.distrato-contract-total strong { color:#344a3b; font-size:1.2rem; }
 .distrato-procedure-row { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(190px, .65fr) minmax(120px, .3fr); gap: 12px; align-items: end; border: 1px solid #eee3d5; border-radius: 14px; padding: 13px; background: #fff; }
 .distrato-procedure-row > div { display: grid; gap: 4px; }
 .distrato-procedure-row > div span { color: #786f65; font-size: .86rem; }
