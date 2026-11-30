@@ -13835,7 +13835,7 @@ def criar_distrato_paciente(paciente_id: int, contrato_id: int, payload: Distrat
             if situacao == "PARCIAL" and not 0 < percentual < 100:
                 raise HTTPException(status_code=400, detail="Informe uma porcentagem entre 1% e 99% para os procedimentos parciais.")
             valor_original = round(float(row["valor"] or 0), 2)
-            valor = rateio.get(int(row["id"]), 0.0)
+            valor = valor_original if payload.quitacao_sem_saldo else rateio.get(int(row["id"]), 0.0)
             executado = round(valor * percentual / 100.0, 2)
             valor_executado += executado
             itens_calculados.append({"id": int(row["id"]), "procedimento": str(row["procedimento"] or ""), "regiao": str(row["regiao"] or ""), "valor_original": valor_original, "valor": valor, "situacao": situacao, "percentual": percentual, "valor_executado": executado})
