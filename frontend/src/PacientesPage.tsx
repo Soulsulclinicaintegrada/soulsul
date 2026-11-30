@@ -5804,7 +5804,7 @@ export function PacientesPage({ busca, onLimparBusca, onNavegacaoConsumida, nave
                 <div className="distrato-procedure-list">
                   {distratoDraft.itens.map((item) => (
                     <article key={item.id} className="distrato-procedure-row">
-                      <div><strong>{item.procedimento}</strong><span>{item.regiao || "Sem região"}</span></div>
+                      <div><strong>{item.procedimento}</strong><span>{item.regiao ? `Elemento / região: ${item.regiao}` : "Sem elemento ou região"}</span></div>
                       <select value={item.situacao} onChange={(e) => atualizarItemDistrato(item.id, "situacao", e.target.value)}><option value="">Selecione</option><option value="INTEGRAL">Feito integralmente</option><option value="PARCIAL">Feito parcialmente</option><option value="NAO_FEITO">Não foi feito</option></select>
                       {item.situacao === "PARCIAL" ? <label><span>% executada</span><input type="number" min="1" max="99" value={item.percentual} onChange={(e) => atualizarItemDistrato(item.id, "percentual", e.target.value)} /></label> : null}
                     </article>

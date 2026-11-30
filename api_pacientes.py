@@ -13556,7 +13556,7 @@ def gerar_documento_distrato(
     tabela = doc.add_table(rows=1, cols=3)
     tabela.style = "Table Grid"
     cab = tabela.rows[0].cells
-    for indice, texto in enumerate(["Procedimento", "Região", "Execução"]):
+    for indice, texto in enumerate(["Procedimento", "Elemento / região", "Execução"]):
         cab[indice].text = texto
         for run in cab[indice].paragraphs[0].runs:
             run.bold = True
@@ -13686,7 +13686,16 @@ def preparar_distrato_paciente(paciente_id: int, contrato_id: int):
         if normalizar_texto(contrato["status"]).upper() not in {"APROVADO", "DISTRATADO"}:
             raise HTTPException(status_code=400, detail="O distrato só pode ser gerado para um orçamento aprovado.")
         procedimentos = conn.execute(
-            """SELECT id, procedimento, regiao, valor FROM procedimentos_dente
+            """SELECT id, procedimento,
+                      CASE
+                        WHEN trim(COALESCE(regiao, '')) <> ''
+                             AND lower(trim(regiao)) NOT IN ('sem regiao informada', 'sem região informada')
+                          THEN regiao
+                        WHEN dente IS NOT NULL THEN CAST(dente AS TEXT)
+                        ELSE COALESCE(regiao, '')
+                      END AS regiao,
+                      valor
+               FROM procedimentos_dente
                WHERE contrato_id=? AND upper(trim(COALESCE(status, ''))) <> 'EXCLUIDO'
                ORDER BY grupo_item, id""",
             (contrato_id,),
@@ -13782,7 +13791,16 @@ def criar_distrato_paciente(paciente_id: int, contrato_id: int, payload: Distrat
         if any(not str(valor or "").strip() for valor in obrigatorios):
             raise HTTPException(status_code=400, detail="Preencha todos os dados obrigatórios do distrato.")
         procedimentos = conn.execute(
-            """SELECT id, procedimento, regiao, valor FROM procedimentos_dente
+            """SELECT id, procedimento,
+                      CASE
+                        WHEN trim(COALESCE(regiao, '')) <> ''
+                             AND lower(trim(regiao)) NOT IN ('sem regiao informada', 'sem região informada')
+                          THEN regiao
+                        WHEN dente IS NOT NULL THEN CAST(dente AS TEXT)
+                        ELSE COALESCE(regiao, '')
+                      END AS regiao,
+                      valor
+               FROM procedimentos_dente
                WHERE contrato_id=? AND upper(trim(COALESCE(status, ''))) <> 'EXCLUIDO' ORDER BY grupo_item, id""",
             (contrato_id,),
         ).fetchall()
