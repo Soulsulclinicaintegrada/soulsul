@@ -13857,10 +13857,53 @@ def criar_distrato_paciente(paciente_id: int, contrato_id: int, payload: Distrat
              payload.data_inicio_pagamentos.strip(), payload.data_distrato.strip(), json.dumps(itens_calculados, ensure_ascii=False),
              payload.model_dump_json(), os.path.basename(caminho), usuario_request(request), agora, agora),
         )
+        distrato_id = int(cursor.lastrowid)
+        if valor_resultado < 0:
+            inicio_parcelas = parse_data_contrato(payload.data_inicio_pagamentos)
+            if inicio_parcelas is None:
+                raise HTTPException(status_code=400, detail="Informe uma data válida para o início das parcelas do distrato.")
+            quantidade = max(1, int(payload.quantidade_parcelas or 1))
+            total_devido = round(abs(valor_resultado), 2)
+            valor_base = round(float(payload.valor_parcela or 0), 2) or round(total_devido / quantidade, 2)
+            # Ao salvar uma nova versão, substitui apenas parcelas futuras e não pagas
+            # geradas por versões anteriores deste distrato.
+            conn.execute(
+                """
+                DELETE FROM recebiveis
+                WHERE contrato_id=?
+                  AND COALESCE(observacao, '') LIKE 'DISTRATO_%'
+                  AND lower(trim(COALESCE(status, ''))) <> 'pago'
+                """,
+                (contrato_id,),
+            )
+            acumulado = 0.0
+            for indice in range(quantidade):
+                valor_item = round(total_devido - acumulado, 2) if indice == quantidade - 1 else valor_base
+                acumulado = round(acumulado + valor_item, 2)
+                vencimento = adicionar_meses(inicio_parcelas, indice).isoformat()
+                conn.execute(
+                    """
+                    INSERT INTO recebiveis (
+                        contrato_id, paciente_id, paciente_nome, prontuario, parcela_numero,
+                        vencimento, valor, forma_pagamento, status, observacao, data_criacao, data_pagamento
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Aberto', ?, ?, NULL)
+                    """,
+                    (
+                        contrato_id,
+                        paciente_id,
+                        str(paciente["nome"] or ""),
+                        str(paciente["prontuario"] or ""),
+                        indice + 1,
+                        vencimento,
+                        valor_item,
+                        payload.forma_pagamento.strip(),
+                        f"DISTRATO_{distrato_id} | Parcela {indice + 1}/{quantidade}",
+                        agora,
+                    ),
+                )
         conn.execute("UPDATE contratos SET status='DISTRATADO' WHERE id=? AND paciente_id=?", (contrato_id, paciente_id))
         registrar_historico_orcamento(conn, paciente_id=paciente_id, contrato_id=contrato_id, tipo="DISTRATO", observacao=f"Distrato gerado. Executado: {formatar_moeda_br(valor_executado)}; multa: {formatar_moeda_br(valor_multa)}; saldo: {formatar_moeda_br(valor_resultado)}.", criado_por=usuario_request(request))
         conn.commit()
-        distrato_id = int(cursor.lastrowid)
         return {"distrato_id": distrato_id, "documento_url": f"/api/pacientes/{paciente_id}/orcamentos/{contrato_id}/distratos/{distrato_id}/documento", "valor_executado": valor_executado, "valor_nao_executado": valor_nao_executado, "valor_multa": valor_multa, "valor_resultado": valor_resultado}
     finally:
         conn.close()
