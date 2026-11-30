@@ -142,6 +142,8 @@ type DistratoDraft = {
   valorPago: string;
   dataDistrato: string;
   quantidadeParcelas: string;
+  valorParcela: string;
+  diaVencimento: string;
   formaPagamento: string;
   chavePix: string;
   dataInicioPagamentos: string;
@@ -3124,6 +3126,8 @@ export function PacientesPage({ busca, onLimparBusca, onNavegacaoConsumida, nave
         valorPago: dados.valorPago.toFixed(2).replace(".", ","),
         dataDistrato: dados.dataDistrato || dataHojeIso(),
         quantidadeParcelas: String(dados.quantidadeParcelas || 1),
+        valorParcela: dados.valorParcela ? dados.valorParcela.toFixed(2).replace(".", ",") : "",
+        diaVencimento: dados.diaVencimento ? String(dados.diaVencimento) : "",
         formaPagamento: dados.formaPagamento || "PIX",
         chavePix: dados.chavePix || "",
         dataInicioPagamentos: dados.dataInicioPagamentos || dataHojeIso(),
@@ -3186,6 +3190,8 @@ export function PacientesPage({ busca, onLimparBusca, onNavegacaoConsumida, nave
         valor_pago: parseMoeda(distratoDraft.valorPago),
         data_distrato: distratoDraft.dataDistrato,
         quantidade_parcelas: Math.max(1, Number(distratoDraft.quantidadeParcelas) || 1),
+        valor_parcela: parseMoeda(distratoDraft.valorParcela),
+        dia_vencimento: distratoDraft.diaVencimento ? Number(distratoDraft.diaVencimento) : null,
         forma_pagamento: distratoDraft.formaPagamento,
         chave_pix: distratoDraft.formaPagamento === "PIX" ? distratoDraft.chavePix.trim() : "",
         data_inicio_pagamentos: distratoDraft.dataInicioPagamentos,
@@ -4906,7 +4912,9 @@ export function PacientesPage({ busca, onLimparBusca, onNavegacaoConsumida, nave
     }, 0);
     const naoExecutado = Math.max(0, distratoDraft.valorContrato - executado);
     const multa = distratoDraft.multaDispensada === "NAO" ? naoExecutado * 0.10 : 0;
-    const resultado = parseMoeda(distratoDraft.valorPago) - executado - multa;
+    const resultadoCalculado = parseMoeda(distratoDraft.valorPago) - executado - multa;
+    const totalParcelado = Math.max(1, Number(distratoDraft.quantidadeParcelas) || 1) * parseMoeda(distratoDraft.valorParcela);
+    const resultado = totalParcelado > 0 ? (resultadoCalculado >= 0 ? totalParcelado : -totalParcelado) : resultadoCalculado;
     return { executado, naoExecutado, multa, resultado };
   })() : null;
 
@@ -5817,6 +5825,8 @@ export function PacientesPage({ busca, onLimparBusca, onNavegacaoConsumida, nave
                 <div className="distrato-grid">
                   <label><span>Valor total pago *</span><input value={distratoDraft.valorPago} onChange={(e) => setDistratoDraft({ ...distratoDraft, valorPago: formatarMoedaInput(e.target.value) })}/></label>
                   <label><span>Quantidade de parcelas *</span><input type="number" min="1" value={distratoDraft.quantidadeParcelas} onChange={(e) => setDistratoDraft({ ...distratoDraft, quantidadeParcelas: e.target.value })}/></label>
+                  <label><span>Valor de cada parcela</span><input value={distratoDraft.valorParcela} onChange={(e) => setDistratoDraft({ ...distratoDraft, valorParcela: formatarMoedaInput(e.target.value) })} placeholder="R$ 0,00" /></label>
+                  <label><span>Dia fixo de vencimento</span><input type="number" min="1" max="31" value={distratoDraft.diaVencimento} onChange={(e) => setDistratoDraft({ ...distratoDraft, diaVencimento: e.target.value })} placeholder="Ex.: 27" /></label>
                   <label><span>Forma de pagamento/devolução *</span><select value={distratoDraft.formaPagamento} onChange={(e) => setDistratoDraft({ ...distratoDraft, formaPagamento: e.target.value })}><option value="PIX">PIX</option><option value="DINHEIRO">Dinheiro</option><option value="ESTORNO DE CARTÃO DE CRÉDITO">Estorno de cartão</option><option value="BOLETO">Boleto</option><option value="TRANSFERÊNCIA BANCÁRIA">Transferência bancária</option></select></label>
                   {distratoDraft.formaPagamento === "PIX" ? <label><span>Chave PIX do paciente *</span><input value={distratoDraft.chavePix} onChange={(e) => setDistratoDraft({ ...distratoDraft, chavePix: e.target.value })} placeholder="CPF, telefone, e-mail ou chave aleatória" /></label> : null}
                   <label><span>Início dos pagamentos *</span><input type="date" value={distratoDraft.dataInicioPagamentos} onChange={(e) => setDistratoDraft({ ...distratoDraft, dataInicioPagamentos: e.target.value })}/></label>

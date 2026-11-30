@@ -2635,6 +2635,8 @@ class DistratoPayload(BaseModel):
     valor_pago: float
     data_distrato: str
     quantidade_parcelas: int = 1
+    valor_parcela: float = 0
+    dia_vencimento: int | None = None
     forma_pagamento: str
     chave_pix: str = ""
     data_inicio_pagamentos: str
@@ -2674,6 +2676,8 @@ class DistratoPreparacaoResposta(BaseModel):
     multaDispensada: bool | None = None
     dataDistrato: str = ""
     quantidadeParcelas: int = 1
+    valorParcela: float = 0
+    diaVencimento: int | None = None
     formaPagamento: str = "PIX"
     chavePix: str = ""
     dataInicioPagamentos: str = ""
@@ -13585,12 +13589,15 @@ def gerar_documento_distrato(
         if payload.multa_dispensada
         else f"A multa contratual de 10% sobre o valor dos procedimentos não executados corresponde a {formatar_moeda_br(valor_multa)} ({moeda_por_extenso(valor_multa)}). De comum acordo, as partes declaram o contrato encerrado, da forma como se encontra."
     )
-    texto_parcelamento = ", sendo as parcelas mensais, entretanto sem dia pré-fixado" if parcelas > 1 else ""
+    valor_parcela = round(float(payload.valor_parcela or 0), 2)
+    dia_vencimento = int(payload.dia_vencimento or 0)
+    texto_parcela = f", no valor de {formatar_moeda_br(valor_parcela)} cada" if parcelas > 1 and valor_parcela > 0 else ""
+    texto_parcelamento = f", com vencimento mensal todo dia {dia_vencimento}" if parcelas > 1 and 1 <= dia_vencimento <= 31 else ""
     if valor_resultado >= 0:
-        resultado_texto = f"devolvendo o saldo ao DISTRATANTE no valor de {formatar_moeda_br(valor_resultado)} ({moeda_por_extenso(valor_resultado)}), em {parcelas} {'parcela' if parcelas == 1 else 'parcelas'}, {forma_texto}, a partir do dia {inicio}{texto_parcelamento}."
+        resultado_texto = f"devolvendo o saldo ao DISTRATANTE no valor de {formatar_moeda_br(valor_resultado)} ({moeda_por_extenso(valor_resultado)}), em {parcelas} {'parcela' if parcelas == 1 else 'parcelas'}{texto_parcela}, {forma_texto}, a partir do dia {inicio}{texto_parcelamento}."
     else:
         devido = abs(valor_resultado)
-        resultado_texto = f"cabendo ao DISTRATANTE pagar à DISTRATADA o saldo de {formatar_moeda_br(devido)} ({moeda_por_extenso(devido)}), em {parcelas} {'parcela' if parcelas == 1 else 'parcelas'}, {forma_texto}, a partir do dia {inicio}{texto_parcelamento}."
+        resultado_texto = f"cabendo ao DISTRATANTE pagar à DISTRATADA o saldo de {formatar_moeda_br(devido)} ({moeda_por_extenso(devido)}), em {parcelas} {'parcela' if parcelas == 1 else 'parcelas'}{texto_parcela}, {forma_texto}, a partir do dia {inicio}{texto_parcelamento}."
     adicionar_paragrafo_legal(doc, f"Cláusula 4ª: Desta forma, para fins de composição amigável, as partes decidiram encerrar o contrato no estágio em que se encontra, de modo que a DISTRATADA aceita receber o valor pago até o momento como quitação total e definitiva de todos os procedimentos executados, {resultado_texto} {multa_texto}")
     adicionar_paragrafo_legal(doc, "Parágrafo único: O DISTRATANTE declara sua ciência, validação e concordância quanto aos procedimentos executados, sem prejuízo das garantias legais aplicáveis.")
     adicionar_paragrafo_legal(doc, "Cláusula 5ª: As condições deste distrato foram previamente negociadas e ajustadas entre as partes, não representando reconhecimento de culpa ou responsabilidade por qualquer delas.")
@@ -13764,6 +13771,8 @@ def preparar_distrato_paciente(paciente_id: int, contrato_id: int):
             multaDispensada=(bool(dados_anteriores.get("multa_dispensada")) if ultimo_distrato is not None else None),
             dataDistrato=str(dados_anteriores.get("data_distrato") or ""),
             quantidadeParcelas=max(1, int(dados_anteriores.get("quantidade_parcelas") or 1)),
+            valorParcela=float(dados_anteriores.get("valor_parcela") or 0),
+            diaVencimento=(int(dados_anteriores.get("dia_vencimento")) if dados_anteriores.get("dia_vencimento") else None),
             formaPagamento=str(dados_anteriores.get("forma_pagamento") or "PIX"),
             chavePix=str(dados_anteriores.get("chave_pix") or ""),
             dataInicioPagamentos=str(dados_anteriores.get("data_inicio_pagamentos") or ""),
@@ -13828,6 +13837,14 @@ def criar_distrato_paciente(paciente_id: int, contrato_id: int, payload: Distrat
         valor_nao_executado = round(max(0.0, valor_contrato - valor_executado), 2)
         valor_multa = 0.0 if payload.multa_dispensada else round(valor_nao_executado * 0.10, 2)
         valor_resultado = round(float(payload.valor_pago or 0) - valor_executado - valor_multa, 2)
+        parcelas = max(1, int(payload.quantidade_parcelas or 1))
+        valor_parcela = round(float(payload.valor_parcela or 0), 2)
+        if parcelas > 1 and valor_parcela > 0:
+            total_parcelado = round(parcelas * valor_parcela, 2)
+            diferenca_permitida = max(0.05, parcelas * 0.01)
+            if abs(abs(valor_resultado) - total_parcelado) > diferenca_permitida:
+                raise HTTPException(status_code=400, detail="O total das parcelas não corresponde ao saldo calculado do distrato.")
+            valor_resultado = total_parcelado if valor_resultado >= 0 else -total_parcelado
         caminho = gerar_documento_distrato(paciente, contrato, payload, itens_calculados, valor_executado, valor_nao_executado, valor_multa, valor_resultado)
         agora = agora_str()
         cursor = conn.execute(

@@ -775,6 +775,8 @@ export type DistratoPreparacaoApi = {
   multaDispensada?: boolean | null;
   dataDistrato?: string;
   quantidadeParcelas?: number;
+  valorParcela?: number;
+  diaVencimento?: number | null;
   formaPagamento?: string;
   chavePix?: string;
   dataInicioPagamentos?: string;
@@ -787,6 +789,8 @@ export type DistratoPayloadApi = {
   valor_pago: number;
   data_distrato: string;
   quantidade_parcelas: number;
+  valor_parcela: number;
+  dia_vencimento: number | null;
   forma_pagamento: string;
   chave_pix: string;
   data_inicio_pagamentos: string;
