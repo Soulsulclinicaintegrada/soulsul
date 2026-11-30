@@ -2632,6 +2632,7 @@ class DistratoProcedimentoPayload(BaseModel):
 
 class DistratoPayload(BaseModel):
     multa_dispensada: bool
+    quitacao_sem_saldo: bool = False
     valor_pago: float
     data_distrato: str
     quantidade_parcelas: int = 1
@@ -2674,6 +2675,7 @@ class DistratoPreparacaoResposta(BaseModel):
     valorContrato: float = 0
     valorPago: float = 0
     multaDispensada: bool | None = None
+    quitacaoSemSaldo: bool = False
     dataDistrato: str = ""
     quantidadeParcelas: int = 1
     valorParcela: float = 0
@@ -13593,7 +13595,9 @@ def gerar_documento_distrato(
     dia_vencimento = int(payload.dia_vencimento or 0)
     texto_parcela = f", no valor de {formatar_moeda_br(valor_parcela)} cada" if parcelas > 1 and valor_parcela > 0 else ""
     texto_parcelamento = f", com vencimento mensal todo dia {dia_vencimento}" if parcelas > 1 and 1 <= dia_vencimento <= 31 else ""
-    if valor_resultado >= 0:
+    if payload.quitacao_sem_saldo:
+        resultado_texto = "não havendo qualquer saldo a pagar ou a devolver entre as partes."
+    elif valor_resultado >= 0:
         resultado_texto = f"devolvendo o saldo ao DISTRATANTE no valor de {formatar_moeda_br(valor_resultado)} ({moeda_por_extenso(valor_resultado)}), em {parcelas} {'parcela' if parcelas == 1 else 'parcelas'}{texto_parcela}, {forma_texto}, a partir do dia {inicio}{texto_parcelamento}."
     else:
         devido = abs(valor_resultado)
@@ -13769,6 +13773,7 @@ def preparar_distrato_paciente(paciente_id: int, contrato_id: int):
             valorContrato=float(contrato["valor_total"] or 0),
             valorPago=float(dados_anteriores.get("valor_pago", valor_pago) or 0),
             multaDispensada=(bool(dados_anteriores.get("multa_dispensada")) if ultimo_distrato is not None else None),
+            quitacaoSemSaldo=bool(dados_anteriores.get("quitacao_sem_saldo", False)),
             dataDistrato=str(dados_anteriores.get("data_distrato") or ""),
             quantidadeParcelas=max(1, int(dados_anteriores.get("quantidade_parcelas") or 1)),
             valorParcela=float(dados_anteriores.get("valor_parcela") or 0),
@@ -13792,8 +13797,10 @@ def criar_distrato_paciente(paciente_id: int, contrato_id: int, payload: Distrat
         contrato = conn.execute("SELECT * FROM contratos WHERE id=? AND paciente_id=?", (contrato_id, paciente_id)).fetchone()
         if contrato is None or normalizar_texto(contrato["status"]).upper() not in {"APROVADO", "DISTRATADO"}:
             raise HTTPException(status_code=400, detail="O distrato só pode ser gerado para um orçamento aprovado.")
-        obrigatorios = [payload.paciente_nome, payload.data_nascimento, payload.cpf, payload.endereco_completo, payload.data_distrato, payload.forma_pagamento, payload.data_inicio_pagamentos]
-        if normalizar_texto(payload.forma_pagamento) == "pix":
+        obrigatorios = [payload.paciente_nome, payload.data_nascimento, payload.cpf, payload.endereco_completo, payload.data_distrato]
+        if not payload.quitacao_sem_saldo:
+            obrigatorios.extend([payload.forma_pagamento, payload.data_inicio_pagamentos])
+        if not payload.quitacao_sem_saldo and normalizar_texto(payload.forma_pagamento) == "pix":
             obrigatorios.append(payload.chave_pix)
         if payload.menor_idade:
             obrigatorios.extend([payload.responsavel, payload.cpf_responsavel])
@@ -13835,8 +13842,10 @@ def criar_distrato_paciente(paciente_id: int, contrato_id: int, payload: Distrat
         valor_contrato = float(contrato["valor_total"] or 0)
         valor_executado = round(valor_executado, 2)
         valor_nao_executado = round(max(0.0, valor_contrato - valor_executado), 2)
-        valor_multa = 0.0 if payload.multa_dispensada else round(valor_nao_executado * 0.10, 2)
+        valor_multa = 0.0 if payload.multa_dispensada or payload.quitacao_sem_saldo else round(valor_nao_executado * 0.10, 2)
         valor_resultado = round(float(payload.valor_pago or 0) - valor_executado - valor_multa, 2)
+        if payload.quitacao_sem_saldo:
+            valor_resultado = 0.0
         parcelas = max(1, int(payload.quantidade_parcelas or 1))
         valor_parcela = round(float(payload.valor_parcela or 0), 2)
         if parcelas > 1 and valor_parcela > 0:

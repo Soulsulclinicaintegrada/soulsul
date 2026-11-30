@@ -773,6 +773,7 @@ export type DistratoPreparacaoApi = {
   valorContrato: number;
   valorPago: number;
   multaDispensada?: boolean | null;
+  quitacaoSemSaldo?: boolean;
   dataDistrato?: string;
   quantidadeParcelas?: number;
   valorParcela?: number;
@@ -786,6 +787,7 @@ export type DistratoPreparacaoApi = {
 
 export type DistratoPayloadApi = {
   multa_dispensada: boolean;
+  quitacao_sem_saldo: boolean;
   valor_pago: number;
   data_distrato: string;
   quantidade_parcelas: number;
