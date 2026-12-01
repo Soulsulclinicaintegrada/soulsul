@@ -946,15 +946,18 @@ export type RelatorioComissoesApi = {
   fim: string;
   totalVendido: number;
   totalComissao: number;
+  totalComissaoContratos: number;
+  totalComissaoComparecimentos: number;
+  responsaveis: string[];
   vendas: Array<{
     contratoId: number; pacienteId?: number | null; paciente: string; dataFechamento: string; valorContrato: number;
     formaPagamento: string; primeiroAgendamento: string; primeiroAgendador: string; avaliacaoComparecida: string;
-    agendadorAvaliacao: string; agendadorFechamento: string; pagamentoConfirmado: boolean; comissaoTotal: number;
+    agendadorAvaliacao: string; agendadorFechamento: string; pagamentoConfirmado: boolean; entraNoCalculo: boolean; comissaoTotal: number;
     comissaoCaptacao: number; comissaoResgate: number; status: string;
   }>;
   avaliacoes: Array<{
     agendamentoId: number; pacienteId?: number | null; paciente: string; data: string; hora: string; status: string;
-    agendadoPor: string; agendadoEm: string; procedimentos: string;
+    agendadoPor: string; agendadoEm: string; procedimentos: string; valorComissao: number;
   }>;
 };
 
@@ -1762,6 +1765,12 @@ export async function painelFinanceiroApi() {
 export async function relatorioComissoesApi(inicio: string, fim: string) {
   const params = new URLSearchParams({ inicio, fim });
   return fetchJson<RelatorioComissoesApi>(`${API_BASE_URL}/api/relatorios/comissoes?${params.toString()}`);
+}
+
+export async function atualizarQuemTrouxeComissaoApi(contratoId: number, quemTrouxe: string) {
+  return fetchJson<{ ok: true; quemTrouxe: string }>(`${API_BASE_URL}/api/relatorios/comissoes/contratos/${contratoId}/quem-trouxe`, {
+    method: "PUT", body: JSON.stringify({ quemTrouxe }),
+  });
 }
 
 export function urlExportarRelatorioComissoes(inicio: string, fim: string) {

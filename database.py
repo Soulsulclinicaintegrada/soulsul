@@ -1769,6 +1769,7 @@ def inicializar_banco():
     garantir_coluna(conn, "contratos", "valor_venda_considerado REAL")
     garantir_coluna(conn, "contratos", "contar_quantidade_venda INTEGER DEFAULT 1")
     garantir_coluna(conn, "contratos", "nf_solicitada INTEGER DEFAULT 0")
+    garantir_coluna(conn, "contratos", "comissao_quem_trouxe TEXT")
     conn.execute(
         """UPDATE contratos SET ja_foi_aprovado=1
            WHERE lower(COALESCE(status,'')) IN ('aprovado','aprovada','convertido')"""

@@ -8324,6 +8324,9 @@ textarea::placeholder {
 .commissions-status { display:inline-flex; max-width:150px; padding:6px 9px; border-radius:9px; font-size:9px; font-weight:800; line-height:1.35; text-transform:uppercase; }
 .commissions-status.warning { background:#fff1d9; color:#8b5b00; }
 .commissions-status.ok { background:#e7f2e9; color:#346245; }
+.commissions-status.inactive { background:#f0ece8; color:#716860; }
+.commissions-owner-select { width:180px; min-height:36px; padding:0 9px; border:1px solid #d8ccbd; border-radius:9px; background:#fff; color:#3f3832; font:inherit; }
+.commissions-owner-select:disabled { opacity:.65; cursor:wait; }
 .commissions-empty { padding:30px!important; color:#81776d!important; text-align:center; }
 @media (max-width:900px) { .commissions-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .commissions-filters { grid-template-columns:1fr 1fr; } .commissions-filters>button { grid-column:1/-1; } .commissions-detail-filters { grid-template-columns:1fr 1fr; } }
 @media (max-width:600px) { .commissions-heading,.commissions-panel-heading { align-items:stretch; flex-direction:column; } .commissions-export { justify-content:center; } .commissions-filters,.commissions-metrics { grid-template-columns:1fr; } .commissions-filters>button { grid-column:auto; } }
