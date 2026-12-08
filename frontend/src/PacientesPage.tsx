@@ -806,11 +806,13 @@ function cpfValido(valor: string) {
   return digito2 === Number(numero[10]);
 }
 
-function validarPacienteForm(form: PacienteForm) {
+function validarPacienteForm(form: PacienteForm, original?: PacienteForm | null) {
   if (!form.nome.trim()) return "Informe o nome do paciente.";
-  if (form.cpf.trim() && !cpfValido(form.cpf)) return "O CPF do paciente é inválido.";
+  const cpfFoiAlterado = apenasDigitos(form.cpf) !== apenasDigitos(original?.cpf || "");
+  if (form.cpf.trim() && (!original || cpfFoiAlterado) && !cpfValido(form.cpf)) return "O CPF do paciente é inválido.";
   if (form.menorIdade && !form.responsavel.trim()) return "Informe o responsável legal para paciente menor de idade.";
-  if (form.cpfResponsavel.trim() && !cpfValido(form.cpfResponsavel)) return "O CPF do responsável é inválido.";
+  const cpfResponsavelFoiAlterado = apenasDigitos(form.cpfResponsavel) !== apenasDigitos(original?.cpfResponsavel || "");
+  if (form.cpfResponsavel.trim() && (!original || cpfResponsavelFoiAlterado) && !cpfValido(form.cpfResponsavel)) return "O CPF do responsável é inválido.";
   return null;
 }
 
@@ -1655,7 +1657,7 @@ export function PacientesPage({ busca, onLimparBusca, onNavegacaoConsumida, nave
 
   async function salvarEdicaoPaciente(agendarAvaliacao = false) {
     if (!pacienteAtivoId) return;
-    const erroValidacao = validarPacienteForm(editForm);
+    const erroValidacao = validarPacienteForm(editForm, mapPacienteParaForm(pacienteDetalhe));
     if (erroValidacao) {
       setErro(erroValidacao);
       return;
