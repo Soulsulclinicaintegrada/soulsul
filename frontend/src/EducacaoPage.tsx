@@ -89,7 +89,7 @@ const dashboardEducacaoVazio: Record<string, unknown> = {
   aReceber: 0,
 };
 
-type Aba = "Alunos" | "Treinamentos" | "Matrículas" | "Turmas";
+type Aba = "Alunos" | "Treinamentos" | "Planejamento" | "Matrículas" | "Turmas";
 const alunoVazio = {
   nome: "",
   sexo: "",
@@ -1588,6 +1588,15 @@ export function EducacaoPage({
   const [matriculaConcluida, setMatriculaConcluida] = useState<{ id: number; alunoNome: string } | null>(null);
   const [turmaConsulta,setTurmaConsulta]=useState(0);
   const [filtroTurma,setFiltroTurma]=useState("");
+  const [planejamentoTreinamentoId,setPlanejamentoTreinamentoId]=useState(0);
+  const [planejamentoModulo,setPlanejamentoModulo]=useState(1);
+  const [planejamento,setPlanejamento]=useState({objetivo:"",conteudo:"",materiais:"",atividades:"",observacoes:""});
+
+  function carregarPlanejamento(treinamentoId:number, modulo:number){
+    setPlanejamentoTreinamentoId(treinamentoId); setPlanejamentoModulo(modulo);
+    try { const salvo=JSON.parse(localStorage.getItem(`soulsul_planejamento_${treinamentoId}_${modulo}`)||"null"); setPlanejamento(salvo||{objetivo:"",conteudo:"",materiais:"",atividades:"",observacoes:""}); } catch { setPlanejamento({objetivo:"",conteudo:"",materiais:"",atividades:"",observacoes:""}); }
+  }
+  function salvarPlanejamento(){ if(!planejamentoTreinamentoId)return; localStorage.setItem(`soulsul_planejamento_${planejamentoTreinamentoId}_${planejamentoModulo}`,JSON.stringify(planejamento)); }
 
   async function carregar() {
     try {
@@ -1820,7 +1829,7 @@ export function EducacaoPage({
       </div>
       {secao === "Treinamentos" && (
         <div className="education-tabs">
-          {(["Treinamentos", "Matrículas", "Turmas"] as Aba[]).map((item) => (
+          {(["Treinamentos", "Planejamento", "Matrículas", "Turmas"] as Aba[]).map((item) => (
             <button
               className={aba === item ? "active" : ""}
               onClick={() => setAba(item)}
@@ -1838,6 +1847,16 @@ export function EducacaoPage({
       )}
       {erro && <div className="education-error">{erro}</div>}
 
+      {aba === "Planejamento" && (
+        <section className="education-card education-lesson-planning">
+          <div className="education-list-head"><div><span className="page-eyebrow">ROTEIRO PEDAGÓGICO</span><h2>Planejamento de aula</h2></div><button className="primary-button" type="button" onClick={salvarPlanejamento} disabled={!planejamentoTreinamentoId}>Salvar planejamento</button></div>
+          <label>Treinamento<select value={planejamentoTreinamentoId} onChange={e=>{const id=Number(e.target.value); const t=treinamentos.find(x=>x.id===id); carregarPlanejamento(id,1); if(t)setPlanejamentoModulo(1);}}><option value={0}>Selecione um treinamento</option>{treinamentos.filter(t=>t.ativo).map(t=><option value={t.id} key={t.id}>{t.nome}</option>)}</select></label>
+          {planejamentoTreinamentoId>0&&<>
+            <div className="education-planning-module-tabs">{Array.from({length:Math.max(1,Number((treinamentos.find(t=>t.id===planejamentoTreinamentoId)?.diasHorarios as any)?.__modulos__?.length||1))},(_,i)=><button type="button" className={planejamentoModulo===i+1?"active":""} onClick={()=>carregarPlanejamento(planejamentoTreinamentoId,i+1)} key={i}>Módulo {i+1}</button>)}</div>
+            <div className="education-planning-grid"><label>Objetivo da aula<textarea value={planejamento.objetivo} onChange={e=>setPlanejamento({...planejamento,objetivo:e.target.value})} placeholder="O que o aluno deverá dominar ao final deste módulo?" /></label><label>Conteúdo programático<textarea value={planejamento.conteudo} onChange={e=>setPlanejamento({...planejamento,conteudo:e.target.value})} placeholder="Temas, técnicas e sequência da aula" /></label><label>Materiais e recursos<textarea value={planejamento.materiais} onChange={e=>setPlanejamento({...planejamento,materiais:e.target.value})} placeholder="Instrumentais, apostilas, modelos ou equipamentos" /></label><label>Atividades práticas<textarea value={planejamento.atividades} onChange={e=>setPlanejamento({...planejamento,atividades:e.target.value})} placeholder="Exercícios, demonstrações e entregas" /></label><label className="education-planning-wide">Observações do instrutor<textarea value={planejamento.observacoes} onChange={e=>setPlanejamento({...planejamento,observacoes:e.target.value})} /></label></div>
+          </>}
+        </section>
+      )}
       {aba === "Alunos" && (
         <div className="education-grid education-student-grid">
           <form
