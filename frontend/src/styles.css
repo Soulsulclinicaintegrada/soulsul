@@ -10438,6 +10438,220 @@ input::placeholder, textarea::placeholder { text-transform: none; }
 .finance-manual-extra{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0;padding:12px;background:#f8f3ec;border-radius:12px}.finance-manual-extra label{display:flex;flex-direction:column;gap:5px;font-size:12px}.finance-manual-extra select,.finance-manual-extra input{min-height:38px;border:1px solid #ddcfbf;border-radius:8px;padding:0 10px;background:#fff}
 @media(max-width:900px){.finance-rate-add{grid-template-columns:1fr 1fr}.finance-rate-add button{grid-column:1/-1}}
 
+/* Orçamentos: fluxo móvel sem rolagens aninhadas e com ações sempre acessíveis. */
+@media (max-width: 980px) {
+  .overlay:has(.modal-shell-budget) {
+    overflow: hidden;
+  }
+
+  .modal-shell-budget {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: hidden;
+  }
+
+  .modal-shell-budget > .modal-header {
+    position: relative;
+    z-index: 12;
+    padding: 14px 16px 12px;
+    background: #fff;
+    box-shadow: 0 1px 0 rgba(188, 145, 85, .14);
+  }
+
+  .modal-shell-budget .budget-modal-body {
+    height: auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 12px 12px calc(20px + env(safe-area-inset-bottom));
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .budget-builder-grid {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    min-height: 0;
+    gap: 16px;
+  }
+
+  .budget-builder-form {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    padding-right: 0;
+  }
+
+  .budget-preview-panel {
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .budget-preview-body {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .budget-preview-footer {
+    position: sticky;
+    bottom: -1px;
+    z-index: 10;
+    box-shadow: 0 -12px 28px rgba(48, 38, 25, .12);
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+
+  .modal-shell-payment {
+    width: calc(100vw - 16px);
+    max-width: none;
+    max-height: calc(100dvh - 16px);
+  }
+
+  .modal-shell-payment .modal-body {
+    overflow-y: auto;
+    min-height: 0;
+  }
+
+  .payment-table {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 640px) {
+  html,
+  body,
+  #root {
+    font-size: 14px;
+  }
+
+  .modal-shell-budget {
+    font-size: 14px;
+  }
+
+  .modal-shell-budget .modal-header h2 {
+    font-size: 1.35rem;
+  }
+
+  .modal-shell-budget .form-block,
+  .budget-finance-calculator,
+  .budget-procedure-editor {
+    padding: 14px;
+    border-radius: 12px;
+  }
+
+  .budget-finance-calculator-head,
+  .budget-finance-boleto,
+  .budget-finance-card-table-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .budget-finance-value-field {
+    min-width: 0;
+  }
+
+  .budget-finance-value-field input {
+    font-size: 1.1rem;
+    text-align: left;
+  }
+
+  .budget-procedure-header,
+  .budget-procedure-editor-head {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .budget-procedure-header .primary-action {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .procedure-catalog-item {
+    align-items: flex-start;
+    padding: 12px;
+  }
+
+  .procedure-catalog-item > strong {
+    flex: 0 0 auto;
+  }
+
+  .budget-preview-header {
+    align-items: center;
+    padding: 12px 14px;
+  }
+
+  .budget-preview-body {
+    padding: 12px;
+  }
+
+  .budget-preview-item-main {
+    padding: 14px;
+  }
+
+  .budget-preview-value {
+    min-width: 0;
+  }
+
+  .budget-preview-footer {
+    padding: 12px;
+  }
+
+  .budget-preview-total,
+  .budget-preview-footer-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .budget-preview-total-values {
+    justify-items: start;
+  }
+
+  .budget-preview-footer-actions button {
+    width: 100%;
+    min-height: 46px;
+    justify-content: center;
+  }
+
+  .budget-list-row-main span {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+
+  .budget-list-row-actions {
+    width: 100%;
+    justify-items: stretch;
+  }
+
+  .budget-list-row-actions button {
+    width: 100%;
+  }
+
+  .modal-shell-payment {
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+
+  .payment-modal-top {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
 /* Padronização: todos os campos exibem o texto em letras maiúsculas. */
 input, select, textarea, option,
 input::placeholder, textarea::placeholder {
