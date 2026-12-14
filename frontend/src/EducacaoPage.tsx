@@ -141,6 +141,8 @@ const turmaVazia = {
   local: "",
   vagas: 0,
   status: "Turma confirmada",
+  quantidade_modulos: 1,
+  modulos: [{ data: "", inicio: "", fim: "" }],
 };
 function numeroEducacao(valor: string) {
   const texto = String(valor || "")
@@ -1566,6 +1568,8 @@ export function EducacaoPage({
   const [treinamentoId, setTreinamentoId] = useState<number | null>(null);
   const [turma, setTurma] = useState(turmaVazia);
   const [turmaId, setTurmaId] = useState<number | null>(null);
+  const horarioModulos = (modulos: { data: string; inicio: string; fim: string }[]) =>
+    modulos.map((m, i) => `Módulo ${i + 1}: ${m.data || "sem data"} ${m.inicio || ""}-${m.fim || ""}`.trim()).join(" | ");
   const [novaMatricula, setNovaMatricula] = useState({
     alunoId: 0,
     turmaId: 0,
@@ -2411,8 +2415,8 @@ export function EducacaoPage({
               void executar(
                 () =>
                   turmaId
-                    ? atualizarTurmaTreinamentoApi(turmaId, turma)
-                    : criarTurmaTreinamentoApi(turma),
+                    ? atualizarTurmaTreinamentoApi(turmaId, { ...turma, horario: horarioModulos(turma.modulos) } as any)
+                    : criarTurmaTreinamentoApi({ ...turma, horario: horarioModulos(turma.modulos) } as any),
                 () => {
                   setTurma(turmaVazia);
                   setTurmaId(null);
@@ -2480,6 +2484,31 @@ export function EducacaoPage({
                 />
               </label>
             </div>
+            <label>
+              Quantos módulos terá esta turma?
+              <input
+                type="number"
+                min="1"
+                max="30"
+                value={turma.quantidade_modulos}
+                onChange={(e) => {
+                  const quantidade = Math.max(1, Math.min(30, Number(e.target.value) || 1));
+                  const modulos = Array.from({ length: quantidade }, (_, i) => turma.modulos[i] || { data: "", inicio: "", fim: "" });
+                  setTurma({ ...turma, quantidade_modulos: quantidade, modulos });
+                }}
+              />
+            </label>
+            <fieldset className="education-module-schedule">
+              <legend>Datas e horários de cada módulo</legend>
+              {turma.modulos.map((modulo, indice) => (
+                <div className="education-module-schedule-row" key={indice}>
+                  <strong>Módulo {indice + 1}</strong>
+                  <label>Data<input type="date" required value={modulo.data} onChange={(e) => { const modulos = [...turma.modulos]; modulos[indice] = { ...modulo, data: e.target.value }; setTurma({ ...turma, modulos }); }} /></label>
+                  <label>Início<input type="time" required value={modulo.inicio} onChange={(e) => { const modulos = [...turma.modulos]; modulos[indice] = { ...modulo, inicio: e.target.value }; setTurma({ ...turma, modulos }); }} /></label>
+                  <label>Fim<input type="time" required value={modulo.fim} onChange={(e) => { const modulos = [...turma.modulos]; modulos[indice] = { ...modulo, fim: e.target.value }; setTurma({ ...turma, modulos }); }} /></label>
+                </div>
+              ))}
+            </fieldset>
             <div className="education-form-row">
               <label>
                 Horário
