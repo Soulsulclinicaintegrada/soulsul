@@ -9098,7 +9098,9 @@ textarea::placeholder {
 .education-schedule-row { display:grid; grid-template-columns:minmax(130px,1fr) 1fr 1fr; gap:12px; align-items:end; padding:8px 0; border-bottom:1px solid #eee7de; }
 .education-module-schedule { display:grid; gap:10px; margin:0; padding:14px; border:1px solid #e2d8cc; border-radius:14px; background:#faf8f5; }
 .education-module-schedule legend { padding:0 6px; color:#665b50; font-weight:800; }
-.education-module-schedule-row { display:grid; grid-template-columns:100px repeat(3,minmax(0,1fr)); gap:10px; align-items:end; padding:10px; border-radius:10px; background:#fff; border:1px solid #eee6dc; }
+.education-module-schedule-row { display:grid; grid-template-columns:110px repeat(3,minmax(0,1fr)); gap:10px; align-items:end; padding:10px; border-radius:10px; background:#fff; border:1px solid #eee6dc; min-width:0; }
+.education-module-schedule-row label { min-width:0; }
+.education-module-schedule-row input { width:100%; min-width:0; box-sizing:border-box; }
 .education-module-schedule-row strong { padding-bottom:10px; color:#718777; }
 .education-planning-module-tabs { display:flex; gap:8px; flex-wrap:wrap; padding:5px; margin:18px 0; border-radius:12px; background:#f1eee8; }
 .education-planning-module-tabs button { border:0; border-radius:9px; padding:10px 14px; background:transparent; cursor:pointer; }
