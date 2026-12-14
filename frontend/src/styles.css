@@ -10466,18 +10466,21 @@ input::placeholder, textarea::placeholder { text-transform: none; }
   }
 
   .modal-shell-budget .budget-modal-body {
+    display: block;
     height: auto;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 12px 12px calc(20px + env(safe-area-inset-bottom));
+    padding: 12px 12px calc(190px + env(safe-area-inset-bottom));
     -webkit-overflow-scrolling: touch;
   }
 
   .budget-builder-grid {
+    display: flex;
+    flex-direction: column;
     grid-template-columns: minmax(0, 1fr);
-    height: auto;
-    min-height: 0;
+    height: max-content;
+    min-height: 100%;
     gap: 16px;
   }
 
@@ -10502,9 +10505,12 @@ input::placeholder, textarea::placeholder { text-transform: none; }
   }
 
   .budget-preview-footer {
-    position: sticky;
-    bottom: -1px;
-    z-index: 10;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    width: 100%;
     box-shadow: 0 -12px 28px rgba(48, 38, 25, .12);
     padding-bottom: calc(14px + env(safe-area-inset-bottom));
   }
