@@ -130,6 +130,8 @@ const treinamentoVazio = {
   horario_inicio:"",
   periodicidade:"Quinzenal",
   dias_horarios:{} as Record<string,{inicio:string;fim:string}>,
+  quantidade_modulos: 1,
+  modulos: [{ data: "", inicio: "", fim: "" }],
 };
 const turmaVazia = {
   treinamento_id: 0,
@@ -2241,8 +2243,8 @@ export function EducacaoPage({
               void executar(
                 () =>
                   treinamentoId
-                    ? atualizarTreinamentoApi(treinamentoId, treinamento)
-                    : criarTreinamentoApi(treinamento),
+                    ? atualizarTreinamentoApi(treinamentoId, { ...treinamento, dias_horarios: { ...treinamento.dias_horarios, __modulos__: treinamento.modulos } } as any)
+                    : criarTreinamentoApi({ ...treinamento, dias_horarios: { ...treinamento.dias_horarios, __modulos__: treinamento.modulos } } as any),
                 () => {
                   setTreinamento(treinamentoVazio);
                   setTreinamentoId(null);
@@ -2311,6 +2313,11 @@ export function EducacaoPage({
               <label>Horário inicial<input type="time" required value={treinamento.horario_inicio} onChange={e=>setTreinamento({...treinamento,horario_inicio:e.target.value})}/></label>
             </div>
             <label>Periodicidade<select value={treinamento.periodicidade} onChange={e=>setTreinamento({...treinamento,periodicidade:e.target.value})}><option>Semanal</option><option>Quinzenal</option><option>Mensal</option></select></label>
+            <label>
+              Quantos módulos terá este treinamento?
+              <input type="number" min="1" max="30" value={treinamento.quantidade_modulos} onChange={e=>{const quantidade=Math.max(1,Math.min(30,Number(e.target.value)||1));const modulos=Array.from({length:quantidade},(_,i)=>treinamento.modulos[i]||{data:"",inicio:"",fim:""});setTreinamento({...treinamento,quantidade_modulos:quantidade,modulos});}} />
+            </label>
+            <fieldset className="education-module-schedule"><legend>Datas e horários de cada módulo</legend>{treinamento.modulos.map((modulo,indice)=><div className="education-module-schedule-row" key={indice}><strong>Módulo {indice+1}</strong><label>Data<input type="date" required value={modulo.data} onChange={e=>{const modulos=[...treinamento.modulos];modulos[indice]={...modulo,data:e.target.value};setTreinamento({...treinamento,modulos});}}/></label><label>Início<input type="time" required value={modulo.inicio} onChange={e=>{const modulos=[...treinamento.modulos];modulos[indice]={...modulo,inicio:e.target.value};setTreinamento({...treinamento,modulos});}}/></label><label>Fim<input type="time" required value={modulo.fim} onChange={e=>{const modulos=[...treinamento.modulos];modulos[indice]={...modulo,fim:e.target.value};setTreinamento({...treinamento,modulos});}}/></label></div>)}</fieldset>
             <fieldset className="education-schedule"><legend>Dias e horários das aulas</legend>{["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"].map(dia=>{const selecionado=Boolean(treinamento.dias_horarios[dia]);const horario=treinamento.dias_horarios[dia]||{inicio:"",fim:""};return <div className="education-schedule-row" key={dia}><label className="education-check"><input type="checkbox" checked={selecionado} onChange={e=>{const dias={...treinamento.dias_horarios};if(e.target.checked)dias[dia]={inicio:treinamento.horario_inicio||"09:00",fim:"18:00"};else delete dias[dia];setTreinamento({...treinamento,dias_horarios:dias})}}/>{dia}</label>{selecionado&&<><label>Início<input type="time" required value={horario.inicio} onChange={e=>setTreinamento({...treinamento,dias_horarios:{...treinamento.dias_horarios,[dia]:{...horario,inicio:e.target.value}}})}/></label><label>Fim<input type="time" required value={horario.fim} onChange={e=>setTreinamento({...treinamento,dias_horarios:{...treinamento.dias_horarios,[dia]:{...horario,fim:e.target.value}}})}/></label></>}</div>})}</fieldset>
             <label>
               Descrição
@@ -2382,6 +2389,8 @@ export function EducacaoPage({
                           horario_inicio:t.horarioInicio,
                           periodicidade:t.periodicidade,
                           dias_horarios:t.diasHorarios||{},
+                          quantidade_modulos:Array.isArray(t.diasHorarios?.__modulos__)?t.diasHorarios.__modulos__.length:1,
+                          modulos:Array.isArray(t.diasHorarios?.__modulos__)?t.diasHorarios.__modulos__:[{data:"",inicio:"",fim:""}],
                         });
                       }}
                     >
