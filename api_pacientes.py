@@ -1463,8 +1463,15 @@ def atualizar_treinamento_educacao(treinamento_id: int, payload: TreinamentoPayl
 def excluir_treinamento_educacao(treinamento_id: int):
     conn = conectar()
     try:
-        if conn.execute("SELECT 1 FROM turmas_treinamento WHERE treinamento_id=?", (treinamento_id,)).fetchone():
-            raise HTTPException(status_code=400, detail="Este treinamento possui turmas. Inative-o em vez de excluir.")
+        turma_ids = [int(row["id"]) for row in conn.execute("SELECT id FROM turmas_treinamento WHERE treinamento_id=?", (treinamento_id,)).fetchall()]
+        if turma_ids:
+            placeholders = ",".join("?" for _ in turma_ids)
+            matricula_ids = [int(row["id"]) for row in conn.execute(f"SELECT id FROM matriculas_treinamento WHERE turma_id IN ({placeholders})", turma_ids).fetchall()]
+            if matricula_ids:
+                matricula_placeholders = ",".join("?" for _ in matricula_ids)
+                conn.execute(f"DELETE FROM financeiro_educacao WHERE matricula_id IN ({matricula_placeholders})", matricula_ids)
+                conn.execute(f"DELETE FROM matriculas_treinamento WHERE id IN ({matricula_placeholders})", matricula_ids)
+            conn.execute(f"DELETE FROM turmas_treinamento WHERE id IN ({placeholders})", turma_ids)
         conn.execute("DELETE FROM treinamentos WHERE id=?", (treinamento_id,))
         conn.commit()
         return {"ok": True}
